@@ -1,0 +1,227 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model KidsRegistration {
+  id                    String           @id @default(uuid())
+  learnerName           String
+  parentName            String
+  email                 String           @unique
+  phone                 String
+  password              String
+  relationshipWithChild String
+  preferredLanguage     String
+  created_at            DateTime         @default(now())
+  updated_at            DateTime         @updatedAt
+  sessions              LearnerSession[]
+  gameScores            GameScore[]
+  passwordResetTokens   PasswordResetToken[]
+
+  @@map("kids_registration")
+}
+
+model NewGame {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+}
+
+model Administrator {
+  id         String         @id @default(uuid())
+  name       String
+  email      String         @unique
+  password   String
+  is_active  Boolean        @default(true)
+  created_at DateTime       @default(now())
+  updated_at DateTime       @updatedAt
+  sessions   AdminSession[]
+
+  @@map("administrators")
+}
+
+model AdminSession {
+  id               String        @id @default(uuid())
+  administratorId  String
+  administrator    Administrator @relation(fields: [administratorId], references: [id], onDelete: Cascade)
+  // SHA-256 of the current refresh token. The raw token is never stored.
+  refreshTokenHash String        @db.VarChar(64)
+  userAgent        String?       @db.VarChar(500)
+  ipAddress        String?       @db.VarChar(64)
+  expires_at       DateTime
+  revoked_at       DateTime?
+  last_used_at     DateTime      @default(now())
+  created_at       DateTime      @default(now())
+  updated_at       DateTime      @updatedAt
+
+  @@index([administratorId])
+  @@map("admin_sessions")
+}
+
+// "Forgot password" links. Only the SHA-256 of the emailed token is stored;
+// a token works once and only until expires_at.
+model PasswordResetToken {
+  id         String           @id @default(uuid())
+  learnerId  String
+  learner    KidsRegistration @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  tokenHash  String           @unique @db.VarChar(64)
+  expires_at DateTime
+  used_at    DateTime?
+  created_at DateTime         @default(now())
+
+  @@index([learnerId])
+  @@map("password_reset_tokens")
+}
+
+model LearnerSession {
+  id               String           @id @default(uuid())
+  learnerId        String
+  learner          KidsRegistration @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  // SHA-256 of the current refresh token. The raw token is never stored.
+  refreshTokenHash String           @db.VarChar(64)
+  userAgent        String?          @db.VarChar(500)
+  ipAddress        String?          @db.VarChar(64)
+  expires_at       DateTime
+  revoked_at       DateTime?
+  last_used_at     DateTime         @default(now())
+  created_at       DateTime         @default(now())
+  updated_at       DateTime         @updatedAt
+
+  @@index([learnerId])
+  @@map("learner_sessions")
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Admin content: video courses, uploaded games, activity log
+// ─────────────────────────────────────────────────────────────────────────
+
+enum CourseStatus {
+  draft
+  published
+}
+
+model Course {
+  id               String         @id @default(uuid())
+  title            String         @db.VarChar(100)
+  // Web address: /courses/<slug>
+  slug             String         @unique
+  shortDescription String         @db.VarChar(160)
+  // Longer text for the course page
+  about            String?        @db.Text
+  category         String
+  // "5-7", "8-10", "11-13", "14-17"
+  ageGroup         String
+  // "Lesson", "Animation", "Story", "Experiment", "Song & Rhyme"
+  type             String
+  // "Bangla", "English", "Bangla + English"
+  language         String
+  // ["fractions", "math"]
+  tags             Json
+  thumbnailUrl     String?        @db.VarChar(500)
+  status           CourseStatus   @default(draft)
+  publishedAt      DateTime?
+  // Empty = title and shortDescription are used
+  seoTitle         String?        @db.VarChar(100)
+  seoDescription   String?        @db.VarChar(160)
+  lessons          CourseLesson[]
+  created_at       DateTime       @default(now())
+  updated_at       DateTime       @updatedAt
+
+  @@index([status, publishedAt])
+  @@index([category])
+  @@map("courses")
+}
+
+model CourseLesson {
+  id              String   @id @default(uuid())
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?  @db.Text
+  // 1-based position inside the course
+  order           Int
+  videoUrl        String   @db.VarChar(500)
+  fileName        String
+  // Bytes (uploads are capped below 2 GB, so Int is enough)
+  fileSize        Int
+  durationSeconds Int?
+  isFreePreview   Boolean  @default(false)
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  @@index([courseId])
+  @@map("course_lessons")
+}
+
+// A game uploaded from the admin panel. Its files live in GAMES_DIR/<categorySlug>/<slug>/.
+model Game {
+  id           String   @id @default(uuid())
+  title        String
+  slug         String
+  categorySlug String
+  description  String   @db.Text
+  orientation  String?
+  howToPlay    Json
+  tags         Json
+  playUrl      String   @db.VarChar(500)
+  hasThumbnail Boolean  @default(false)
+  uploadedById String?
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  @@unique([categorySlug, slug])
+  @@map("games")
+}
+
+model AdminActivity {
+  id              String   @id @default(uuid())
+  // course | lesson | game | learner
+  kind            String
+  title           String
+  detail          String?
+  administratorId String?
+  created_at      DateTime @default(now())
+
+  @@index([created_at])
+  @@map("admin_activities")
+}
+
+// How many times each game was started, by anyone (logged in or not).
+// gameSlug is "<category>/<slug>", e.g. "casual/combo-kings".
+model GameStat {
+  gameSlug     String    @id @db.VarChar(120)
+  plays        Int       @default(0)
+  lastPlayedAt DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  @@map("game_stats")
+}
+
+// A learner's scores in one game: one row per learner per game.
+// gameSlug is "<category>/<slug>", e.g. "casual/combo-kings".
+model GameScore {
+  id           String           @id @default(uuid())
+  learnerId    String
+  learner      KidsRegistration @relation(fields: [learnerId], references: [id], onDelete: Cascade)
+  gameSlug     String
+  bestScore    Int
+  lastScore    Int
+  bestLevel    Int              @default(0)
+  plays        Int              @default(0)
+  lastPlayedAt DateTime?
+  created_at   DateTime         @default(now())
+  updated_at   DateTime         @updatedAt
+
+  @@unique([learnerId, gameSlug])
+  @@index([gameSlug])
+  @@index([learnerId])
+  @@map("game_scores")
+}

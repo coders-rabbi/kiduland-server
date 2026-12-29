@@ -1,0 +1,19 @@
+node_modules/
+.next/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.kilo
+/generated/
+public/files
+public/images
+dist
+
+# TypeScript build info
+*.tsbuildinfo
+tsconfig.tsbuildinfo
+
+# Prisma migrations
+prisma/migrations/*

@@ -1,0 +1,5 @@
+import { randomInt } from 'crypto';
+
+export const generateOTP = () => randomInt(100000, 1000000).toString();
+
+export default generateOTP;
