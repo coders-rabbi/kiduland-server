@@ -33,7 +33,11 @@ const resolvedPort =
         ? Number(process.env.DATABASE_PORT)
         : undefined;
 
+// Hosted databases such as Aiven require TLS, signed by their own CA.
+const caCert = process.env.DB_CA_CERT?.replace(/\\n/g, '\n');
+
 const adapter = new PrismaMariaDb({
+  ssl: caCert ? { ca: caCert, rejectUnauthorized: true } : undefined,
   host: resolvedHost,
   user: resolvedUser,
   password: resolvedPassword,
