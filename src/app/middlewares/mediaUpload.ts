@@ -12,7 +12,7 @@ import { ACCEPTED_IMAGE_TYPES } from '../constant/acceptedTypes';
  * memory-based `upload` in ./multer.ts stays for small images.
  */
 
-export const VIDEOS_DIR = path.join(process.cwd(), 'public', 'videos');
+const VIDEOS_DIR = path.join(process.cwd(), 'public', 'videos');
 export const UPLOAD_TMP_DIR = path.join(os.tmpdir(), 'kiduland-uploads');
 
 /** Below 2 GB so the size fits the INT column. */
@@ -20,8 +20,8 @@ export const MAX_VIDEO_BYTES = 2000 * 1024 * 1024;
 export const MAX_GAME_FILE_BYTES = 200 * 1024 * 1024;
 export const MAX_GAME_FILES = 2000;
 
-const ACCEPTED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
-const VIDEO_EXTENSIONS: Record<string, string> = {
+/** Accepted video types and the extension each is stored with. */
+export const VIDEO_EXTENSIONS: Record<string, string> = {
   'video/mp4': '.mp4',
   'video/webm': '.webm',
   'video/quicktime': '.mov',
@@ -43,7 +43,7 @@ export const videoUpload = multer({
   storage: videoStorage,
   limits: { fileSize: MAX_VIDEO_BYTES, files: 1 },
   fileFilter: (_req, file, cb) => {
-    if (ACCEPTED_VIDEO_TYPES.includes(file.mimetype)) return cb(null, true);
+    if (file.mimetype in VIDEO_EXTENSIONS) return cb(null, true);
     cb(new AppError(400, 'Only MP4, WebM or MOV videos are accepted.'));
   },
 });
@@ -105,14 +105,4 @@ export const removeUploadedFiles = async (files: (Express.Multer.File | undefine
       .filter((file): file is Express.Multer.File => Boolean(file?.path))
       .map((file) => fs.promises.rm(file.path, { force: true }).catch(() => undefined)),
   );
-};
-
-/** Removes a stored lesson video given its public URL. Never throws. */
-export const deleteVideo = async (videoUrl: string) => {
-  try {
-    const name = path.basename(new URL(videoUrl, 'http://x').pathname);
-    if (name) await fs.promises.rm(path.join(VIDEOS_DIR, name), { force: true });
-  } catch {
-    // Nothing to remove
-  }
 };

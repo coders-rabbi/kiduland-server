@@ -1,7 +1,6 @@
 /* eslint-disable no-console */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import multer from 'multer';
-import fs from 'fs/promises';
 import path from 'path';
 import sharp from 'sharp';
 import { NextFunction, Request, Response } from 'express';
@@ -10,6 +9,7 @@ import {
   ACCEPTED_FILE_TYPES,
   ACCEPTED_IMAGE_TYPES,
 } from '../constant/acceptedTypes';
+import { assertStorageReady, newFileKey, saveFile } from '../utils/storage';
 
 const storage = multer.memoryStorage();
 
@@ -84,6 +84,10 @@ const setNestedValue = (target: any, fieldname: string, value: string) => {
   });
 };
 
+/**
+ * Stores the uploaded files and puts each one's storage key ("images/x.webp")
+ * in req.body under its field name. Turn a key into an address with fileUrl().
+ */
 export const processUploads = async (
   req: Request,
   res: Response,
@@ -96,32 +100,27 @@ export const processUploads = async (
       return next();
     }
 
-    const publicRoot = path.join(process.cwd(), 'public');
-    await fs.mkdir(path.join(publicRoot, 'images'), { recursive: true });
-    await fs.mkdir(path.join(publicRoot, 'files'), { recursive: true });
+    assertStorageReady();
 
     for (const file of files) {
-      const timestamp = Date.now();
       const safeFieldname = file.fieldname.replace(/[^a-zA-Z0-9_-]/g, '-');
-      const suffix = `${timestamp}-${Math.round(Math.random() * 1e9)}`;
 
       if (isDocumentField(file.fieldname)) {
-        const filename = `${safeFieldname}-${suffix}${path.extname(file.originalname).toLowerCase()}`;
-        await fs.writeFile(path.join(publicRoot, 'files', filename), file.buffer);
-        file.filename = filename;
-        setNestedValue(req.body, file.fieldname, `${req.protocol}://${req.get('host')}/files/${filename}`);
+        const key = newFileKey('files', safeFieldname, path.extname(file.originalname).toLowerCase());
+        await saveFile(key, file.buffer, file.mimetype);
+        file.filename = path.basename(key);
+        setNestedValue(req.body, file.fieldname, key);
       } else {
-        const filename = `${safeFieldname}-${suffix}.webp`;
-        await sharp(file.buffer)
-          .webp({ quality: 80 })
-          .toFile(path.join(publicRoot, 'images', filename));
-        file.filename = filename;
-        setNestedValue(req.body, file.fieldname, `${req.protocol}://${req.get('host')}/images/${filename}`);
+        const key = newFileKey('images', safeFieldname, '.webp');
+        await saveFile(key, await sharp(file.buffer).webp({ quality: 80 }).toBuffer(), 'image/webp');
+        file.filename = path.basename(key);
+        setNestedValue(req.body, file.fieldname, key);
       }
     }
 
     next();
   } catch (error) {
+    if (error instanceof AppError) return next(error);
     console.error('Image processing error:', error);
     res.status(500).json({
       success: false,

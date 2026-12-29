@@ -1,8 +1,7 @@
 import prisma from '../../../db/db.config';
 import AppError from '../../errors/AppError';
-import { deleteVideo } from '../../middlewares/mediaUpload';
 import { logAdminActivity } from '../../utils/adminActivity';
-import { deleteImage } from '../../utils/deleteFile';
+import { removeFile } from '../../utils/storage';
 import { TCreateCourse, TCreateLesson, TUpdateCourse } from './admin-course.validation';
 
 const withLessons = { lessons: { orderBy: { order: 'asc' } } } as const;
@@ -41,7 +40,7 @@ const createCourse = async (payload: TCreateCourse, adminId?: string) => {
     });
   } catch (error) {
     // The thumbnail is already on disk: don't keep it if the course was not saved
-    if (thumbnail) deleteImage(thumbnail);
+    if (thumbnail) await removeFile(thumbnail);
     throw error;
   }
   await logAdminActivity(
@@ -77,15 +76,15 @@ const deleteCourse = async (courseId: string, adminId?: string) => {
   const course = await findCourseOrThrow(courseId);
   await prisma.course.delete({ where: { id: courseId } });
   // Files go after the rows, so a failed delete never leaves rows pointing at nothing
-  await Promise.all(course.lessons.map((lesson) => deleteVideo(lesson.videoUrl)));
-  if (course.thumbnailUrl) deleteImage(course.thumbnailUrl);
+  await Promise.all(course.lessons.map((lesson) => removeFile(lesson.videoUrl)));
+  if (course.thumbnailUrl) await removeFile(course.thumbnailUrl);
   await logAdminActivity('course', `Course deleted: ${course.title}`, undefined, adminId);
 };
 
 const addLesson = async (
   courseId: string,
   payload: TCreateLesson,
-  video: { url: string; originalName: string; size: number },
+  video: { key: string; originalName: string; size: number },
   adminId?: string,
 ) => {
   const course = await findCourseOrThrow(courseId);
@@ -99,7 +98,7 @@ const addLesson = async (
         isFreePreview: payload.isFreePreview,
         durationSeconds: payload.durationSeconds,
         order: (last._max.order ?? 0) + 1,
-        videoUrl: video.url,
+        videoUrl: video.key,
         fileName: video.originalName.slice(0, 191),
         fileSize: video.size,
       },
@@ -110,6 +109,10 @@ const addLesson = async (
   await logAdminActivity('lesson', `Video lesson added: ${lesson.title}`, course.title, adminId);
   return lesson;
 };
+
+/** One stored video belongs to one lesson: deleting a lesson deletes its file. */
+const isVideoInUse = async (key: string) =>
+  (await prisma.courseLesson.count({ where: { videoUrl: key } })) > 0;
 
 const deleteLesson = async (courseId: string, lessonId: string, adminId?: string) => {
   const lesson = await prisma.courseLesson.findFirst({
@@ -126,7 +129,7 @@ const deleteLesson = async (courseId: string, lessonId: string, adminId?: string
       data: { order: { decrement: 1 } },
     });
   });
-  await deleteVideo(lesson.videoUrl);
+  await removeFile(lesson.videoUrl);
   await logAdminActivity('lesson', `Video lesson removed: ${lesson.title}`, lesson.course.title, adminId);
 };
 
@@ -137,5 +140,6 @@ export const AdminCourseService = {
   updateCourse,
   deleteCourse,
   addLesson,
+  isVideoInUse,
   deleteLesson,
 };

@@ -2,6 +2,7 @@
   "name": "server",
   "version": "1.0.0",
   "description": "This is find anyting and give back original people web application",
+  "type": "commonjs",
   "main": "./dist/src/app.js",
   "scripts": {
     "postinstall": "prisma generate",
@@ -19,6 +20,8 @@
   "author": "Universal",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1198.0",
+    "@aws-sdk/s3-request-presigner": "^3.1198.0",
     "@prisma/adapter-mariadb": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "adm-zip": "^0.6.1",

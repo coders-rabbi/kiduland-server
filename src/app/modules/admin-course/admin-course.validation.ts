@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_VIDEO_BYTES, VIDEO_EXTENSIONS } from '../../middlewares/mediaUpload';
 
 const AGE_GROUP = /^\d{1,2}-\d{1,2}$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -82,6 +83,25 @@ const createLessonBody = z.object({
     .optional()
     .transform((value) => value === true || value === 'true'),
   durationSeconds: z.coerce.number().int().min(0).max(86400).optional(),
+  // Only after a direct upload to the bucket: the key from the upload-url request
+  videoKey: z
+    .string()
+    .regex(/^videos\/lesson-\d+-[0-9a-f]+\.(mp4|webm|mov)$/, 'Unknown video')
+    .optional(),
+  fileName: z.string().trim().min(1).max(191).optional(),
+});
+
+const createUploadUrlValidation = z.object({
+  body: z.object({
+    contentType: z
+      .string({ message: 'Video type is required' })
+      .refine((type) => type in VIDEO_EXTENSIONS, 'Only MP4, WebM or MOV videos are accepted.'),
+    size: z
+      .number({ message: 'Video size is required' })
+      .int()
+      .positive()
+      .max(MAX_VIDEO_BYTES, 'The video is larger than the upload limit.'),
+  }),
 });
 
 export type TCreateCourse = z.infer<typeof createCourseValidation>['body'];
@@ -92,4 +112,5 @@ export const AdminCourseValidation = {
   createCourseValidation,
   updateCourseValidation,
   createLessonBody,
+  createUploadUrlValidation,
 };

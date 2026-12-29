@@ -32,7 +32,19 @@ router.patch(
 
 router.delete('/:courseId', auth(), AdminCourseController.deleteCourse);
 
-// multipart/form-data: video, title, description?, isFreePreview?, durationSeconds?
+// Step 1 of a lesson upload: where the browser should send the video
+router.post(
+  '/:courseId/lessons/upload-url',
+  auth(),
+  validation(AdminCourseValidation.createUploadUrlValidation),
+  AdminCourseController.createVideoUploadUrl,
+);
+
+/**
+ * Step 2: saves the lesson. title, description?, isFreePreview?, durationSeconds?, plus either
+ *   videoKey, fileName  (JSON) when the video already went straight to the bucket, or
+ *   video               (multipart file) when files are kept on this server.
+ */
 router.post(
   '/:courseId/lessons',
   auth(),

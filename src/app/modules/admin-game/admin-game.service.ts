@@ -117,6 +117,13 @@ const moveDir = async (from: string, to: string) => {
 };
 
 const uploadGame = async (payload: TUploadGame, files: GameFiles, adminId?: string) => {
+  // The website serves games from its own public/games folder, which Vercel cannot write to
+  if (configs.isVercel) {
+    throw new AppError(
+      503,
+      'Games cannot be uploaded on the live server. Upload it on your computer, then deploy the website.',
+    );
+  }
   const { categorySlug, slug, meta } = payload;
   if (!files.zip && !files.files?.length) {
     throw new AppError(400, 'Add the game as a .zip file or as its folder');

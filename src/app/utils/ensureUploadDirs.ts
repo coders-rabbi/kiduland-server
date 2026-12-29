@@ -1,17 +1,14 @@
 import fs from 'fs';
 import path from 'path';
+import configs from '../configs';
+import { usesCloudStorage } from './storage';
 
-const ensureDir = (dirPath: string) => {
-  if (!fs.existsSync(dirPath)) {
-    fs.mkdirSync(dirPath, { recursive: true });
-  }
-};
-
+/** Creates the upload folders, only when uploads are kept on this server's disk. */
 export const ensureUploadDirs = () => {
-  const basePublic = path.join(process.cwd(), 'public');
+  // Vercel's disk is read-only: creating a folder there would stop the server from starting
+  if (usesCloudStorage || configs.isVercel) return;
 
-  ensureDir(basePublic);
-  ensureDir(path.join(basePublic, 'files'));
-  ensureDir(path.join(basePublic, 'images'));
-  ensureDir(path.join(basePublic, 'videos'));
+  for (const folder of ['files', 'images', 'videos']) {
+    fs.mkdirSync(path.join(process.cwd(), 'public', folder), { recursive: true });
+  }
 };

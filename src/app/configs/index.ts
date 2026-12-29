@@ -19,6 +19,17 @@ export default {
   frontendUrl: process.env.FRONTEND_URL || 'http://localhost:3000',
   // Where uploaded games are unpacked (<category>/<game>/index.html). Point it at the
   // website's public/games folder so new games show up there; defaults to this server's public/games.
+  /** Vercel sets VERCEL=1 while building and running. */
+  isVercel: Boolean(process.env.VERCEL),
+  /** Bucket for uploaded images and videos, see utils/storage.ts. */
+  s3: {
+    endpoint: process.env.S3_ENDPOINT || undefined,
+    region: process.env.S3_REGION || 'auto',
+    bucket: process.env.S3_BUCKET || '',
+    accessKeyId: process.env.S3_ACCESS_KEY_ID || '',
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY || '',
+    publicUrl: (process.env.S3_PUBLIC_URL || '').replace(/\/+$/, ''),
+  },
   gamesDir: path.resolve(
     process.cwd(),
     process.env.GAMES_DIR || path.join('public', 'games'),
