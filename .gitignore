@@ -14,6 +14,3 @@ dist
 # TypeScript build info
 *.tsbuildinfo
 tsconfig.tsbuildinfo
-
-# Prisma migrations
-prisma/migrations/*

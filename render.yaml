@@ -1,0 +1,83 @@
+services:
+  - type: web
+    name: kiduland-server
+    runtime: node
+    plan: starter # a persistent disk needs a paid plan
+    region: singapore
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    preDeployCommand: npx prisma migrate deploy
+    startCommand: npm run start:prod
+    healthCheckPath: /
+    disk: # uploaded images, files, videos and games
+      name: kiduland-uploads
+      mountPath: /opt/render/project/src/public
+      sizeGB: 5
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PORT
+        value: "5001" # src/app.ts listens on 5001
+      - key: DATABASE_HOST
+        fromService: { type: pserv, name: kiduland-mysql, property: host }
+      - key: DATABASE_PORT
+        value: "3306"
+      - key: DATABASE_NAME
+        fromService: { type: pserv, name: kiduland-mysql, envVarKey: MYSQL_DATABASE }
+      - key: DATABASE_USER
+        fromService: { type: pserv, name: kiduland-mysql, envVarKey: MYSQL_USER }
+      - key: DATABASE_PASSWORD
+        fromService: { type: pserv, name: kiduland-mysql, envVarKey: MYSQL_PASSWORD }
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_EXPIRATION
+        value: 7d
+      - key: ACCESS_TOKEN_EXPIRATION
+        value: 1d
+      - key: REFRESH_TOKEN_EXPIRATION
+        value: 7d
+      # Entered in the Render dashboard, never committed
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: EMAIL
+        sync: false
+      - key: EMAIL_PASSWORD
+        sync: false
+      - key: EMAIL_HOST
+        value: smtp.gmail.com
+      - key: EMAIL_PORT
+        value: "587"
+      - key: EMAIL_SECURE
+        value: "false"
+      - key: API_KEY # bulk SMS
+        sync: false
+      - key: SENDER_ID
+        sync: false
+
+  - type: pserv
+    name: kiduland-mysql
+    runtime: docker
+    plan: starter
+    region: singapore
+    repo: https://github.com/render-examples/mysql # Render's MySQL 8 image
+    autoDeploy: false
+    disk:
+      name: mysql-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
+    envVars:
+      - key: MYSQL_DATABASE
+        value: kiduland
+      - key: MYSQL_USER
+        value: kiduland
+      - key: MYSQL_PASSWORD
+        generateValue: true
+      - key: MYSQL_ROOT_PASSWORD
+        generateValue: true

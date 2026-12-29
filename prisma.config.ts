@@ -3,12 +3,28 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+// Hosts that provide the parts separately (see render.yaml) have no DATABASE_URL.
+const {
+  DATABASE_URL,
+  DATABASE_HOST,
+  DATABASE_PORT = "3306",
+  DATABASE_USER = "",
+  DATABASE_PASSWORD = "",
+  DATABASE_NAME,
+} = process.env;
+
+const url =
+  DATABASE_URL ??
+  (DATABASE_HOST
+    ? `mysql://${encodeURIComponent(DATABASE_USER)}:${encodeURIComponent(DATABASE_PASSWORD)}@${DATABASE_HOST}:${DATABASE_PORT}/${DATABASE_NAME}`
+    : undefined);
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url,
   },
 });
