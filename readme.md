@@ -1,1 +1,1 @@
-# fast_check_server
+# kiduland_server
