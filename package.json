@@ -4,6 +4,7 @@
   "description": "This is find anyting and give back original people web application",
   "main": "./dist/src/app.js",
   "scripts": {
+    "postinstall": "prisma generate",
     "build": "tsc",
     "start:prod": "node ./dist/src/app.js",
     "start:dev": "tsx watch ./src/app.ts",
@@ -48,5 +49,8 @@
     "prisma": "^7.8.0",
     "tsx": "^4.21.0",
     "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
