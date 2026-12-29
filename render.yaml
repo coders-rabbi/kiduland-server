@@ -16,7 +16,7 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: PORT
-        value: "5001" # src/app.ts listens on 5001
+        value: "5000"
       - key: DATABASE_HOST
         fromService: { type: pserv, name: kiduland-mysql, property: host }
       - key: DATABASE_PORT

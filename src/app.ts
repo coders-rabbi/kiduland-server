@@ -49,10 +49,12 @@ app.use(notFoundErrorHandler);
 ensureUploadDirs();
 
 // Running the server
-app.listen(5001, async () => {
+const port = Number(process.env.PORT) || 5000;
+
+app.listen(port, async () => {
   try {
   } catch (error) {
     console.error('Seed process failed:', error);
   }
-  console.log('Server is running on port 5001');
+  console.log(`Server is running on port ${port}`);
 });
